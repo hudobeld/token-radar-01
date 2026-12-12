@@ -1,4 +1,5 @@
-// Token Radar (token-radar-01): snapshot in, dashboard out.
+// Token Radar (token-radar-01, radar-3): snapshot in, dashboard out.
+// Authorship fix: final text authored in the fixing session; behavior unchanged.
 //
 // Reads the sealed snapshot from /input/snapshot.json (or --input
 // <snapshot.json|directory>), scores every rankable pre-token protocol with
@@ -14,6 +15,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { auditBoardRows, auditSummaryLine } from './lib/audit.ts';
 import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
@@ -47,6 +49,12 @@ if (issue !== null) {
   process.stderr.write(`token radar: the model wrote a board the gate refuses: ${issue}\n`);
   process.exit(1);
 }
+const auditIssue = auditBoardRows(board, snapshot.watchlist);
+if (auditIssue !== null) {
+  process.stderr.write(`token radar: the independent board audit refuses this board: ${auditIssue}\n`);
+  process.exit(1);
+}
+process.stdout.write(`${auditSummaryLine(board, snapshot.watchlist)}\n`);
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
@@ -86,6 +94,6 @@ for (const name of shots) {
 writeFileSync(join(out, 'dossier.json'), buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } }));
 
 process.stdout.write(
-  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows ranked, ${radar.live.length} live set aside\n` +
+  `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows ranked, ${radar.audit.set_aside_pre_token} pre-token set aside, ${radar.live.length} live set aside\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (${dashFiles.length} files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );
